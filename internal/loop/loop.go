@@ -11,11 +11,12 @@ import (
 )
 
 type Runner struct {
-	Interval   time.Duration
-	Controller *domain.Controller
-	Reader     ports.BatteryStateReader
-	Writer     ports.ESSMinSoCWriter
-	Log        ports.Logger
+	Interval     time.Duration
+	ConfigLoader ports.ConfigLoader
+	Controller   *domain.Controller
+	Reader       ports.BatteryStateReader
+	Writer       ports.ESSMinSoCWriter
+	Log          ports.Logger
 }
 
 func (r *Runner) Start(ctx context.Context) error {
@@ -41,6 +42,23 @@ func (r *Runner) Start(ctx context.Context) error {
 
 func (r *Runner) tick(ctx context.Context) error {
 	r.Log.Info("tick")
+
+	// Reload config each tick to pick up changes
+	cfg, err := r.ConfigLoader.Load()
+	if err != nil {
+		r.Log.Error("failed to load config", "err", err)
+		return err
+	}
+
+	// Check if control is active
+	if !cfg.Active {
+		r.Log.Info("control inactive, skipping tick")
+		return nil
+	}
+
+	// Update controller with potentially new config values
+	r.Controller.DesiredMinSoC = cfg.DesiredMinSoC
+
 	actual, currentMin, err := r.Reader.ReadState(ctx)
 	if err != nil {
 		r.Log.Error("failed to read state", "err", err)

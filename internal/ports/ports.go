@@ -1,6 +1,10 @@
 package ports
 
-import "context"
+import (
+	"context"
+
+	"github.com/etiennedi/slowcharger/internal/config"
+)
 
 type BatteryStateReader interface {
 	// Reads the actual SoC and the ESS's configured min SoC
@@ -16,4 +20,9 @@ type Logger interface {
 	Info(msg string, kv ...any)
 	Warn(msg string, kv ...any)
 	Error(msg string, kv ...any)
+}
+
+type ConfigLoader interface {
+	// Loads the current configuration
+	Load() (*config.Config, error)
 }

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -23,8 +24,12 @@ import (
 )
 
 func main() {
+	// --- 0. parse flags
+	configPath := flag.String("config", "config.yaml", "path to configuration file")
+	flag.Parse()
+
 	// --- 1. load config
-	cfg, err := loadConfig("config.yaml")
+	cfg, err := loadConfig(*configPath)
 	if err != nil {
 		panic(err)
 	}
@@ -32,6 +37,9 @@ func main() {
 	// --- 2. logger
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	logAdapter := adapters.NewSlogLogger(logger)
+
+	// --- 3. config loader (for runtime reloading)
+	configLoader := adapters.NewFileConfigLoader(*configPath)
 
 	victron, err := adapters.NewVictronModbus(
 		fmt.Sprintf("%s:%d", cfg.ModbusHost, cfg.ModbusPort),
@@ -49,11 +57,12 @@ func main() {
 
 	// --- 5. runner
 	r := &loop.Runner{
-		Interval:   time.Duration(cfg.ControlIntervalSeconds) * time.Second,
-		Controller: ctrl,
-		Reader:     victron,
-		Writer:     victron,
-		Log:        logAdapter,
+		Interval:     time.Duration(cfg.ControlIntervalSeconds) * time.Second,
+		ConfigLoader: configLoader,
+		Controller:   ctrl,
+		Reader:       victron,
+		Writer:       victron,
+		Log:          logAdapter,
 	}
 
 	// --- 6. run with graceful shutdown
